@@ -109,7 +109,66 @@ function fixParameters(query: string, originalQuery: string) {
   }, query);
 }
 
-export function format(query: string, formatOptions: Partial<{ insertSpaces: boolean, tabSize: number, reservedWordCase: 'upper' | 'lower' }> = {}) {
+type FormatOptions = Partial<{ insertSpaces: boolean, tabSize: number, reservedWordCase: 'upper' | 'lower', linesBetweenQueries: number | 'preserve' }>;
+
+const delimiterLineRegex = /^[ \t]*DELIMITER[ \t]+(\S+)[ \t]*$/i;
+
+/**
+ * Format SQL, respecting MySQL `DELIMITER x` directives.
+ * Each DELIMITER line is kept on its own line and statements inside a custom-delimiter
+ * block are formatted one at a time, so the delimiter is never merged into surrounding code.
+ */
+export function format(query: string, formatOptions: FormatOptions = {}) {
+  if (!/^[ \t]*DELIMITER[ \t]+\S+[ \t]*$/im.test(query)) return formatStatements(query, formatOptions);
+
+  const nl = /\r\n/.test(query) ? '\r\n' : '\n';
+  const lines = formatOptions.linesBetweenQueries;
+  const gap = nl.repeat(typeof lines === 'number' ? Math.max(1, lines) : lines === 'preserve' ? 2 : 1);
+  const fmt = (s: string) => formatStatements(s, formatOptions).trim();
+  const out: { text: string, tight?: boolean }[] = [];
+  let delimiter = ';';
+  let buffer: string[] = [];
+
+  const flush = () => {
+    const text = buffer.join('\n');
+    buffer = [];
+    if (!text.trim()) return;
+    if (delimiter === ';') {
+      out.push({ text: fmt(text) });
+      return;
+    }
+    const escaped = delimiter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const parts = text.split(new RegExp(escaped + '[ \\t]*(?=\\r?\\n|$)'));
+    const last = parts.pop();
+    for (const part of parts) {
+      if (!part.trim()) {
+        out.push({ text: delimiter });
+        continue;
+      }
+      const formatted = fmt(part);
+      // A trailing line comment would swallow the delimiter, so put it on its own line then
+      out.push({ text: formatted + (/(--|#)[^\n]*$/.test(formatted) ? nl : ' ') + delimiter });
+    }
+    if (last.trim()) out.push({ text: fmt(last) });
+  };
+
+  for (const line of query.split(/\r?\n/)) {
+    const match = delimiterLineRegex.exec(line);
+    if (match) {
+      flush();
+      out.push({ text: `DELIMITER ${match[1]}`, tight: true });
+      delimiter = match[1];
+    } else {
+      buffer.push(line);
+    }
+  }
+  flush();
+
+  const result = out.map((o, i) => o.text + (i < out.length - 1 ? (o.tight ? nl : gap) : '')).join('');
+  return result + (/\r?\n$/.test(query) ? nl : '');
+}
+
+function formatStatements(query: string, formatOptions: FormatOptions = {}) {
   const { reservedWordCase = null, insertSpaces = true, tabSize = 2, ...opts } = formatOptions;
   return fixParameters(formatter.format(query, {
     ...opts,

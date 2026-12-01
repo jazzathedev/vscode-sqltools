@@ -1,4 +1,4 @@
-import { cleanUp, parse } from './index';
+import { cleanUp, format, parse } from './index';
 
 describe('query cleanUp', () => {
   it('returns empty string for empty inputs', () => {
@@ -69,5 +69,36 @@ GO
 ${query}
 GO`
     expect(parse(mssqlQuery, 'mssql')).toEqual([query, query]);
+  });
+});
+
+describe('format with DELIMITER', () => {
+  const opts = { reservedWordCase: 'upper' as const, linesBetweenQueries: 2 };
+
+  it('leaves queries without DELIMITER untouched by the delimiter logic', () => {
+    expect(format('select 1; select 2;', opts)).toEqual('SELECT 1;\n\nSELECT 2;');
+  });
+
+  it('keeps DELIMITER lines and custom delimiters on their own', () => {
+    const query = [
+      'select 1;',
+      'DELIMITER //',
+      'create procedure a() begin select 1; end //',
+      'create procedure b() begin select 2; end//',
+      'DELIMITER ;',
+      'select 3;',
+      '',
+    ].join('\n');
+    const result = format(query, opts);
+    expect(result).toMatch(/^DELIMITER \/\/\nCREATE PROCEDURE a\(\)/m);
+    expect(result).toMatch(/^END \/\/$/m);
+    expect(result).toMatch(/^DELIMITER ;\nSELECT 3;\n$/m);
+    expect(result).not.toMatch(/\/\/ *CREATE|\/\/ *DELIMITER|DELIMITER;/);
+    expect(result.match(/^END \/\/$/gm)).toHaveLength(2);
+  });
+
+  it('does not let a trailing line comment swallow the delimiter', () => {
+    const result = format('DELIMITER $$\nselect 1 -- note\n$$\nDELIMITER ;\n', opts);
+    expect(result).toMatch(/-- note\n\$\$/);
   });
 });
