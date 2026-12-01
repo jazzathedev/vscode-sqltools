@@ -2,17 +2,17 @@
     "name": "sqltools",
     "displayName": "%displayName%",
     "description": "%description%",
-    "version": "0.28.7-SNAPSHOT",
-    "publisher": "mtxr",
+    "version": "0.28.7",
+    "publisher": "jazzathedev",
     "license": "MIT",
     "preview": false,
     "repository": {
-        "url": "https://github.com/mtxr/vscode-sqltools.git",
+        "url": "https://github.com/jazzathedev/vscode-sqltools.git",
         "type": "git"
     },
     "homepage": "https://vscode-sqltools.mteixeira.dev/?umd_source=marketplace&utm_medium=readme&utm_campaign=ext",
     "bugs": {
-        "url": "https://github.com/mtxr/vscode-sqltools/issues"
+        "url": "https://github.com/jazzathedev/vscode-sqltools/issues"
     },
     "main": "./dist/extension.js",
     "author": "Matheus Teixeira <me@mteixeira.dev>",

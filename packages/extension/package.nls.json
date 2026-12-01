@@ -1,5 +1,5 @@
 {
-  "displayName": "SQLTools",
+  "displayName": "SQLTools (jazzathedev fork)",
   "description": "Connecting users to many of the most commonly used databases. Welcome to database management done right.",
   "color.sqltools.currentQueryBg.description": "Background decoration color for current query",
   "color.sqltools.currentQueryOutline.description": "Background decoration color for current query",
